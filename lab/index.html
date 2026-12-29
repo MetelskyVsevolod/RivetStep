@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RivetStep • Harbor 07</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#142530;color:#fff5d9;font:14px system-ui}
+canvas{display:block;width:100vw;height:100dvh;touch-action:none}
+header,footer,details{position:absolute;left:4vw}header{top:5vh;pointer-events:none;text-shadow:0 1px 5px #35272a}
+h1{margin:0;font:900 clamp(32px,5vw,72px)/1 Arial;letter-spacing:-.06em}
+small{letter-spacing:.22em;font-weight:bold}footer{bottom:4vh;background:#132635e8;padding:12px 16px;max-width:92vw}
+output{font:13px monospace;color:#ffd28a;display:block;margin-bottom:6px}
+details{top:5vh;left:auto;right:4vw;background:#132635ed;padding:12px;max-width:92vw}
+summary,button{cursor:pointer;font-weight:bold}textarea{display:block;background:#091921;color:#ffe3ab;margin:10px 0;width:min(290px,80vw);height:180px}
+button{padding:8px 14px;border:none;background:#ffd28a;color:#132635}
+@media(max-width:600px){details{top:16vh}footer{font-size:12px}}
+</style>
+<canvas aria-label="Offshore furnace platforms"></canvas>
+<header><small>RIVETSTEP &nbsp; / &nbsp; WEBGL 2</small><h1>Harbor 07</h1></header>
+<details><summary>Scene settings</summary>
+<textarea aria-label="Scene JSON" spellcheck="false"></textarea>
+<button id="apply">Apply</button> <button id="reset">Reset</button>
+<p>Roof model · embedded glTF or GLB</p><input id="model" type="file" accept=".gltf,.glb">
+<p id="notice" role="status"></p></details>
+<footer><output>Loading harbor…</output>Drag to orbit &nbsp; / &nbsp; Scroll or pinch to zoom</footer>
+<script>/* BUNDLE */</script></html>
