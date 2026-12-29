@@ -1,1 +1,1 @@
-{"name":"rivetstep-lab","private":true,"scripts":{"build":"node build.cjs"},"dependencies":{"esbuild":"0.25.12","three":"0.180.0"}}
+{"name":"rivetstep-lab","private":true,"scripts":{"build":"node build.cjs","test":"node test-lod.mjs"},"dependencies":{"esbuild":"0.25.12","meshoptimizer":"1.0.1","three":"0.180.0"},"type":"module"}

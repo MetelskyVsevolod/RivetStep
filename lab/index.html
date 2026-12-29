@@ -12,6 +12,12 @@ details{top:5vh;left:auto;right:4vw;background:#132635ed;padding:12px;max-width:
 summary,button{cursor:pointer;font-weight:bold}textarea{display:block;background:#091921;color:#ffe3ab;margin:10px 0;width:min(290px,80vw);height:180px}
 button{padding:8px 14px;border:none;background:#ffd28a;color:#132635}
 @media(max-width:600px){details{top:16vh}footer{font-size:12px}}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin:8px 0}
+td,th{text-align:right;padding:4px 8px;min-width:62px}th:first-child{text-align:left}
+thead,footer{color:#bdcdd1}tr.active{color:#ffdc95;background:#36505a}
+#lod{width:100%;min-height:42px;font-size:15px}#lod[aria-pressed=false]{background:#c6d2dd}
+details{z-index:1;max-height:76dvh;overflow:auto}
+@media(max-width:600px){footer{padding:9px;bottom:2vh}}
 </style>
 <canvas aria-label="Offshore furnace platforms"></canvas>
 <header><small>RIVETSTEP &nbsp; / &nbsp; WEBGL 2</small><h1>Harbor 07</h1></header>
@@ -20,5 +26,9 @@ button{padding:8px 14px;border:none;background:#ffd28a;color:#132635}
 <button id="apply">Apply</button> <button id="reset">Reset</button>
 <p>Roof model · embedded glTF or GLB</p><input id="model" type="file" accept=".gltf,.glb">
 <p id="notice" role="status"></p></details>
-<footer><output>Loading harbor…</output>Drag to orbit &nbsp; / &nbsp; Scroll or pinch to zoom</footer>
+<footer><button id="lod" aria-pressed="true">Adaptive LOD ON</button>
+<table aria-label="Same view comparison"><thead><tr><th>Geometry</th><th>FPS</th><th>Triangles</th></tr></thead>
+<tbody><tr id="adaptive" class="active"><th>Adaptive</th><td>—</td><td>—</td></tr>
+<tr id="full"><th>Full detail</th><td>—</td><td>—</td></tr></tbody></table>
+<output>Loading harbor…</output>Drag to orbit &nbsp; / &nbsp; Scroll or pinch to zoom</footer>
 <script>/* BUNDLE */</script></html>

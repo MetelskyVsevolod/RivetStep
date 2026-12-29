@@ -2,8 +2,8 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
-// Bake one original platform into a shared vertex-colored mesh per tier.
-export function platform(detail) {
+// Bake one original platform into a shared vertex-colored mesh for automatic simplification.
+export function platform() {
   const parts = [];
   const steel=0x273b50, red=0xba472e, cream=0xffda96, brass=0xffa72a;
   function add(g,x,y,z,color,angle=0) {
@@ -14,7 +14,7 @@ export function platform(detail) {
     parts.push(g);
   }
   const box=(x,y,z,w,h,d,c,a)=>add(new T.BoxGeometry(w,h,d),x,y,z,c,a);
-  const tube=(x,y,z,r,h,c)=>add(new T.CylinderGeometry(r,r,h,detail?16:6),x,y,z,c);
+  const tube=(x,y,z,r,h,c)=>add(new T.CylinderGeometry(r,r,h,16),x,y,z,c);
   box(0,.7,0,6,1.6,5,steel);
   box(0,1.6,0,6.2,.22,5.2,brass);
   box(-.6,2.9,0,3.4,2.4,3.6,red);
@@ -27,18 +27,16 @@ export function platform(detail) {
   tube(.25,6.5,-1,.46,2.2,red);
   tube(.25,7.4,-1,.48,.45,cream);
   tube(.25,7.78,-1,.54,.32,steel);
-  if(detail){
-    for(const z of [-2.35,2.35]){
-      box(0,2.35,z,6,.07,.07,brass);
-      for(let i=-3;i<=3;i++) box(i,2,z,.07,.72,.07,steel);
-      for(let i=-2;i<=2;i++) box(i*.55-.6,3,z*.77,.35,.62,.12,cream);
-    }
-    for(const y of [2,3.85]) tube(1.95,y,1,.84,.12,red);
-    for(const y of [5.9,6.6,7.1]) tube(.25,y,-1,.5,.08,steel);
-    box(-1.65,6,0,.08,1.5,.08,steel);
-    box(-1.3,6.5,0,.65,.34,.04,brass);
-    for(const x of [-2.8,2.8])for(const z of [-2.4,2.4])tube(x,.58,z,.28,1.5,steel);
+  for(const z of [-2.35,2.35]){
+    box(0,2.35,z,6,.07,.07,brass);
+    for(let i=-3;i<=3;i++) box(i,2,z,.07,.72,.07,steel);
+    for(let i=-2;i<=2;i++) box(i*.55-.6,3,z*.77,.35,.62,.12,cream);
   }
+  for(const y of [2,3.85]) tube(1.95,y,1,.84,.12,red);
+  for(const y of [5.9,6.6,7.1]) tube(.25,y,-1,.5,.08,steel);
+  box(-1.65,6,0,.08,1.5,.08,steel);
+  box(-1.3,6.5,0,.65,.34,.04,brass);
+  for(const x of [-2.8,2.8])for(const z of [-2.4,2.4])tube(x,.58,z,.28,1.5,steel);
   return mergeGeometries(parts);
 }
 

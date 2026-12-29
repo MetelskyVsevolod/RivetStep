@@ -1,3 +1,4 @@
+import {ready,simplify,tree,select} from './lod.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -47,11 +48,11 @@ scene.add(sea);
 // Each page holds a 4x4 spatial cluster. A low-detail proxy is always resident.
 // Stream packed transforms into a bounded pool of GPU instance buffers.
 const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.76});
-const chunks=[], pool=[];
+const chunks=[];
 // Geometry pages are shared by all clusters in the same production district.
 // Keep the packed local asset, evict decoded attributes and GPU buffers when idle.
-function tinted(detail,tint){
-  const g=platform(detail);
+function tinted(tint){
+  const g=platform();
   const {color}=g.attributes;
   for(let i=0;i<color.count;i++){
     if(color.getX(i)>.45 && color.getY(i)<.1)color.setXYZ(i,tint.r,tint.g,tint.b);
@@ -59,12 +60,13 @@ function tinted(detail,tint){
   return g;
 }
 function district(tint){
-  const g=tinted(true,tint);
+  const g=tinted(tint);
   const {position,normal,color}=g.attributes;
   if(!(g.index.array instanceof Uint16Array))throw Error("Expected 16-bit mesh");
   const bytes=new Blob([position.array,normal.array,color.array,g.index.array]);
   const size=position.array.length;
-  return {coarse:tinted(false,tint),bytes,read(){
+  const low=simplify(g,.15), medium=simplify(g,.4);
+  return {groups:[batch(low),batch(medium),batch(low)],bytes,read(){
     if(!this.ready)this.ready=bytes.arrayBuffer().then(buffer=>{
       const geometry=new T.BufferGeometry();
       ['position','normal','color'].forEach((name,i)=>{
@@ -77,60 +79,55 @@ function district(tint){
     return this.ready;
   }};
 }
-const districts=[0xba472e,0x2a6771,0xd27832,0x525e80].map(c=>district(new T.Color(c)));
-const matrix=new T.Matrix4(), bounds=new T.Frustum(), projection=new T.Matrix4();
+const districts=[], bounds=new T.Frustum(), projection=new T.Matrix4();
 function batch(mesh){
-  const group=new T.InstancedMesh(mesh,mat,16);
+  const group=new T.InstancedMesh(mesh,mat,21*16);
   group.frustumCulled=false;
-  group.visible=false;
+  group.count=0;
   scene.add(group);
   return group;
 }
-function upload(group,data){
-  group.instanceMatrix.array.set(data);
-  group.instanceMatrix.needsUpdate=true;
-}
-for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
-  const district=districts[(i*3+j+32)%4];
-  const proxy=batch(district.coarse), data=new Float32Array(16*16);
-  for(let k=0;k<16;k++){
-    const x=(i*4+k%4)*15, z=(j*4+Math.floor(k/4))*15;
-    const hash=Math.abs(x*23+z*7)%13;
-    matrix.makeRotationY(hash*Math.PI/2).scale(new T.Vector3(1,1+hash*.055,1));
-    matrix.setPosition(x,0,z).toArray(data,16*k);
+function setup(){
+  for(const color of [0xba472e,0x2a6771,0xd27832,0x525e80])
+    districts.push(district(new T.Color(color)));
+  for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
+    chunks.push({...tree(i*60,j*60),district:districts[(i*3+j+32)%4]});
   }
-  upload(proxy,data);
-  const min=new T.Vector3(i*60-5,0,j*60-5);
-  chunks.push({proxy,district,box:new T.Box3(min,min.clone().addScalar(55).setY(15))});
 }
-let config, stats, queued=false, loaded=0;
+let config, stats, dirty=true, loaded=0, optimized=true;
+let startSample=null, frames=0, warmup=2, fps=null;
+const toggle=document.querySelector('#lod');
+const samples=[document.querySelector('#full'),document.querySelector('#adaptive')];
+function resetSamples(clear=true){
+  startSample=null;frames=0;warmup=2;fps=null;
+  for(const [i,row] of samples.entries()){
+    row.classList.toggle('active',i===Number(optimized));
+    if(clear||i===Number(optimized)){
+      row.cells[1].textContent='—';
+      row.cells[2].textContent='—';
+    }
+  }
+}
 function invalidate(){
-  if(!queued){ queued=true; requestAnimationFrame(render); }
+  dirty=true;
+  resetSamples();
 }
-function release(chunk){
-  if(chunk.high){chunk.high.visible=false;chunk.high.geometry=chunk.district.coarse;pool.push(chunk.high);chunk.high=null}
-  chunk.pending=null;
+function setLOD(enabled){
+  if(typeof enabled!=='boolean')throw TypeError('Expected a boolean');
+  optimized=enabled;
+  toggle.setAttribute('aria-pressed',String(enabled));
+  toggle.textContent='Adaptive LOD '+(enabled?'ON':'OFF');
+  dirty=true;
+  resetSamples(false);
 }
-function request(chunk){
-  const ticket=chunk.pending={};
-  chunk.district.read().then(mesh=>{
-    if(chunk.pending!==ticket){invalidate();return}
-    chunk.high=pool.pop()||batch(mesh);
-    chunk.high.geometry=mesh;
-    upload(chunk.high,chunk.proxy.instanceMatrix.array);
-    chunk.pending=null;
-    loaded++;
-    invalidate();
-  });
-}
-function render(){
-  queued=false;
-  const start=performance.now();
+toggle.onclick=()=>setLOD(!optimized);
+document.addEventListener('visibilitychange',()=>resetSamples(false));
+
+function updateGeometry(){
   camera.updateMatrixWorld();
   bounds.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   const visible=[];
   for(const chunk of chunks){
-    chunk.proxy.visible=false;
     if(bounds.intersectsBox(chunk.box)){
       chunk.distance=chunk.box.distanceToPoint(camera.position);
       visible.push(chunk);
@@ -138,30 +135,68 @@ function render(){
   }
   visible.sort((a,b)=>a.distance-b.distance);
   const focal=canvas.clientHeight*.5*camera.projectionMatrix.elements[5];
-  const wanted=new Set(visible.filter(c=>8*focal>config.detailPixels*c.distance).slice(0,config.budget));
-  for(const c of chunks) if(!wanted.has(c)) release(c);
-  let residentBytes=0;
+  const wanted=optimized ? visible.filter(c=>8*focal>config.detailPixels*c.distance).slice(0,config.budget) : visible;
+  const active=new Set(wanted.map(c=>c.district));
+  let residentBytes=0,pending=0,high=0;
   for(const d of districts){
-    if(d.mesh && !visible.some(c=>wanted.has(c)&&c.district===d)){
+    if(d.mesh && !active.has(d)){
+      d.groups[2].geometry=d.groups[0].geometry;
       d.mesh.dispose();
       d.mesh=d.ready=null;
     }
-    if(d.mesh)residentBytes+=d.bytes.size;
+    if(active.has(d)&&!d.ready){
+      d.read().then(()=>{loaded++;dirty=true});
+    }
+    if(d.mesh){
+      d.groups[2].geometry=d.mesh;
+      residentBytes+=d.bytes.size;
+    }else if(active.has(d))pending++;
+    for(const group of d.groups)group.count=0;
   }
-  const active=visible.filter(c=>c.high).length;
-  while(pool.length+active>config.budget && pool.length){const old=pool.pop();scene.remove(old);old.dispose()}
-  let high=0, pending=0;
-  for(const c of visible){
-    if(wanted.has(c)&&!c.high&&!c.pending)request(c);
-    c.proxy.visible=!c.high;
-    if(c.high){c.high.visible=true;high++}
-    if(c.pending)pending++;
+  const instances=[0,0,0];
+  for(const [rank,chunk] of visible.entries()){
+    const d=chunk.district;
+    const full=rank<wanted.length && !!d.mesh;
+    if(full)high++;
+    function emit(node,tier){
+      const group=d.groups[tier];
+      for(let i=node.first;i<node.first+node.count;i++)
+        group.setMatrixAt(group.count++,node.transforms[i]);
+      instances[tier]+=node.count;
+    }
+    if(optimized)select(chunk,camera.position,focal,config.detailPixels,full,emit);
+    else emit(chunk,full?2:1);
   }
+  for(const d of districts)for(const group of d.groups){
+    group.visible=group.count>0;
+    if(group.visible)group.instanceMatrix.needsUpdate=true;
+  }
+  stats={optimized,visible:visible.length,culled:chunks.length-visible.length,instances,high,pending,loaded,residentBytes};
+}
+
+function render(now){
+  const start=performance.now();
+  if(dirty){dirty=false;updateGeometry()}
   renderer.render(scene,camera);
   const {calls,triangles}=renderer.info.render;
-  stats={visible:visible.length,culled:chunks.length-visible.length,high,pending,loaded,residentBytes,calls,triangles,
-    cpuMs:+(performance.now()-start).toFixed(2)};
-  output.textContent=visible.length+' / '+chunks.length+' clusters  ·  '+high+' detailed  ·  '+calls+' draws  ·  '+triangles.toLocaleString()+' triangles';
+  Object.assign(stats,{calls,triangles,cpuMs:+(performance.now()-start).toFixed(2)});
+  const row=samples[Number(optimized)];
+  if(stats.pending){
+    output.textContent='Loading full geometry…';
+  }else if(warmup>0){
+    warmup--;
+    row.cells[2].textContent=triangles.toLocaleString();
+    output.textContent=stats.visible+' / '+chunks.length+' clusters · '+calls+' draws';
+  }else if(startSample===null){
+    startSample=now;
+  }else if(++frames>=3 && now-startSample>=1000){
+    fps=+(frames*1000/(now-startSample)).toFixed(1);
+    row.cells[1].textContent=fps.toFixed(1);
+    frames=0;
+    startSample=now;
+  }
+  stats.fps=fps;
+  requestAnimationFrame(render);
 }
 function inspect(){
   return {...structuredClone(config),camera:camera.position.toArray(),target:orbit.target.toArray(),stats:{...stats}};
@@ -231,9 +266,11 @@ document.querySelector('#model').onchange=async e=>{
   try{await preview(e.target.files[0]);notice.textContent='Model on center roof'}
   catch(err){notice.textContent=err.message}
 };
-beacon().then(mesh=>{
+Promise.all([beacon(),ready]).then(([mesh])=>{
+  setup();
   scene.add(mesh);
-  window.harbor={inspect,apply};
+  window.harbor={inspect,apply,setLOD};
+  requestAnimationFrame(render);
   resize();
   apply(defaults);
 }).catch(e=>{output.textContent=e.message;throw e});

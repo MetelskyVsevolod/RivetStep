@@ -45,27 +45,49 @@ Route play calls to 'fx' (default) or 'ui' via the fifth argument. Both feed 'ma
 
 ## Harbor 07 • WebGL 2 lab
 
-From `lab/`, run `npm ci && npm run build` with Node 20+ and open
-`dist/Harbor.html`. The standalone HTML includes Three.js and its MIT notice.
+From `lab/`, run `npm ci && npm test && npm run build` with Node 20+ and open
+`dist/Harbor.html`. The standalone HTML includes Three.js and meshoptimizer with their MIT notices.
 Drag to orbit, pinch or scroll to zoom. Scene settings accepts JSON and a trusted,
 self-contained uncompressed glTF or GLB model up to 8 MiB for the central roof.
 Reset restores camera, light and detail settings. Reload to clear the model.
 
-Agents can read `window.harbor.inspect()`, modify camera, target, sun, detailPixels
-or budget, and pass the full object to `window.harbor.apply(state)`. Wait for
-a rendered frame and zero pending pages before measuring. The renderer only draws
-on changes. Run `python3 test.py` with Playwright, Chromium and Pillow installed.
-It saves dist/near.png, checks image variation and reports JSON counters.
+### Compare geometry at a fixed camera
 
-81 spatial clusters each contain 16 instanced platforms. Frustum tests skip whole clusters.
-Nearest eligible clusters share four locally packed detail pages. A coarse proxy covers
-each pending load. Unused decoded geometry is disposed. The budget limits detailed
-clusters. residentBytes counts decoded detail payloads only, excluding packed sources,
-proxies and driver overhead. cpuMs measures CPU submission, not GPU time.
-This prototype uses two authored detail tiers, with no automatic mesh simplifier,
-network paging, occlusion queries or virtualized triangle hierarchy.
+Wait for the FPS reading, then press **Adaptive LOD**. The highlighted row is
+live and the other holds the last reading for this view. Orbiting, zooming,
+resizing or changing the scene clears the comparison. Both modes render continuously
+and share frustum culling, lighting, resolution and instancing. Full detail bypasses
+the detail budget. The water, beacon and optional roof model stay unchanged.
+
+FPS counts animation-frame intervals over at least one second and three intervals
+after page loads and two warm-up frames. It includes browser scheduling and may
+be capped by display refresh. Compare on the same device with the tab visible.
+Fewer submitted triangles may still require more draw calls.
+
+At startup meshoptimizer reduces the original 1,316-triangle platform to 526
+and 196 triangles using attribute-aware edge collapse and component pruning.
+The engine compacts vertex buffers and preserves the surviving normals and colors.
+Each of 81 clusters has a quadtree of 4×4, 2×2 and single-platform nodes.
+Distance to the nearest point of each node's bounds determines a screen-size
+estimate. Below 45% of detailPixels a whole subtree draws at low detail.
+Nearer nodes split until individual platforms can use medium or full geometry.
+The nearest eligible clusters share four locally packed full-detail pages.
+Decoded pages are released when unused. This operates on platform instances,
+without network streaming or per-triangle occlusion.
+
+Agents can read `window.harbor.inspect()`, modify camera, target, sun, detailPixels
+or budget, and pass the full object to `window.harbor.apply(state)`. Call
+`window.harbor.setLOD(false)` for full detail or pass true for adaptive detail.
+Wait for the next frame, matching stats.optimized, zero pending pages and a
+positive stats.fps. stats.instances lists low, medium and full counts.
+residentBytes covers decoded full-detail pages only. cpuMs measures CPU submission.
+Run `python3 test.py` with Playwright, Chromium and Pillow installed for offline
+WebGL checks and screenshots in dist/near.png and dist/compare.png.
 
 ### 日本語
-lab で `npm ci && npm run build` を実行して dist/Harbor.html を開きます。
+lab で `npm ci && npm test && npm run build` を実行して dist/Harbor.html を開きます。
 ドラッグで回転、ホイールでズームできます。Scene settings ではカメラや光源、
 詳細表示の上限を変更できます。近くの設備だけ詳細データを展開します。
+
+FPS が表示されたら「Adaptive LOD」を押すと、自動簡略化と最高画質を切り替えられます。
+同じ視点で FPS と三角形数を比較できます。視点を変えると比較値はリセットされます。
