@@ -112,3 +112,23 @@ distance on a static grid and does not account for enemies or inventory.
 開始地点から各マスへの最短歩数を一度の探索で求めます。通行不能な開始地点では
 到達数はゼロです。範囲外・通行不能・未到達のマスは −1 を返します。
 地形や通行条件を変更した場合は再計算してください。
+
+## Loading text layouts / テキストマップの読み込み
+
+```cpp
+constexpr char room[] = "#..\n..#";
+rivet::Grid<3, 2> grid;
+auto result = grid.load(room, sizeof(room) - 1, [](char tile) {
+    return tile == '.' || tile == '#';
+});
+```
+
+Pass the byte count excluding the terminating NUL. The grid accepts LF or CRLF
+between rows and one optional final newline. A failed load leaves the previous
+board intact. Inspect `result.error` and `result.where` for the first failure.
+Coordinates are zero-based. An extra column or row points just beyond the grid.
+The caller defines valid single-byte tiles and checks game-specific spawn counts.
+
+行末は LF と CRLF に対応し、最終行の改行は任意です。終端の NUL を除いた
+バイト数を指定してください。失敗時は元のマップを保持し、最初のエラーと
+左上を原点とする座標を返します。タイルは 1 バイト単位で判定します。

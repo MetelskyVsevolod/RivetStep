@@ -37,6 +37,42 @@ public:
     tiles[index(p)] = value;
     return true;
   }
+  enum class LayoutError { none, missingRow, shortRow, longRow, invalidTile, extraRow };
+  struct LayoutResult {
+    LayoutError error;
+    Cell where;
+    constexpr explicit operator bool() const { return error == LayoutError::none; }
+  };
+
+  // Parse exactly H rows of W single-byte tiles. Commit only a complete board.
+  template <class Allowed>
+  constexpr LayoutResult load(const char *text, unsigned length, Allowed allowed) {
+    Grid candidate;
+    unsigned i = 0;
+    for (int y = 0; y < H; ++y) {
+      if (!text || i == length)
+        return {LayoutError::missingRow, {0, y}};
+      for (int x = 0; x < W; ++x) {
+        if (i == length || text[i] == '\n' || text[i] == '\r')
+          return {LayoutError::shortRow, {x, y}};
+        if (!allowed(text[i]))
+          return {LayoutError::invalidTile, {x, y}};
+        candidate.set({x, y}, text[i++]);
+      }
+      if (i == length)
+        continue;
+      if (text[i] == '\r' && i + 1 < length && text[i + 1] == '\n')
+        ++i;
+      if (text[i] != '\n')
+        return {LayoutError::longRow, {W, y}};
+      ++i;
+    }
+    if (i != length)
+      return {LayoutError::extraRow, {0, H}};
+    *this = candidate;
+    return {LayoutError::none, {-1, -1}};
+  }
+
   // Snapshot of shortest distances for one terrain and passability policy.
   struct Distances {
     int steps[W * H];

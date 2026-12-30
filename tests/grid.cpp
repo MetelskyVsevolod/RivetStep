@@ -2,6 +2,31 @@
 #include <cstdio>
 #include <rivet/grid.hpp>
 using namespace rivet;
+constexpr bool loadRoom() {
+  using Room = Grid<3, 2>;
+  using Error = Room::LayoutError;
+  Room room;
+  auto valid = [](char c) { return c == '.' || c == '#'; };
+  if (!room.load("#..\r\n..#\r\n", 10, valid))
+    return false;
+  auto rejects = [&](const char *data, unsigned size, Error error, Cell pos) {
+    auto result = room.load(data, size, valid);
+    return !result && result.error == error && result.where == pos &&
+           room.get({0, 0}) == '#' && room.get({2, 1}) == '#';
+  };
+  return rejects(nullptr, 0, Error::missingRow, {0, 0}) &&
+         rejects("...", 3, Error::missingRow, {0, 1}) &&
+         rejects("...\n..", 6, Error::shortRow, {2, 1}) &&
+         rejects("...\n....", 8, Error::longRow, {3, 1}) &&
+         rejects("...\n..?", 7, Error::invalidTile, {2, 1}) &&
+         rejects("...\n..\0", 7, Error::invalidTile, {2, 1}) &&
+         rejects("...\n...\n\n", 9, Error::extraRow, {0, 2}) &&
+         rejects("...\r...", 7, Error::longRow, {3, 0}) &&
+         room.load("...\n...", 7, valid) && room.get({0, 0}) == '.' &&
+         room.load("...\n#..\n", 8, valid) && room.get({0, 1}) == '#';
+}
+static_assert(loadRoom());
+
 int main() {
   Grid<5, 4> g;
   assert(!g.set({-1, 1}, '#') && !g.get({5, 1}));
