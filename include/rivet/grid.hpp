@@ -37,6 +37,38 @@ public:
     tiles[index(p)] = value;
     return true;
   }
+  // Snapshot of shortest distances for one terrain and passability policy.
+  struct Distances {
+    int steps[W * H];
+    int reachable = 0;
+    constexpr Distances() {
+      for (int &n : steps)
+        n = -1;
+    }
+    constexpr int at(Cell p) const { return inside(p) ? steps[index(p)] : -1; }
+  };
+
+  template <class Passable>
+  constexpr Distances distances(Cell origin, Passable passable) const {
+    Distances result;
+    if (!inside(origin) || !passable(origin))
+      return result;
+    Cell queue[W * H];
+    queue[result.reachable++] = origin;
+    result.steps[index(origin)] = 0;
+    for (int head = 0; head < result.reachable; ++head) {
+      Cell p = queue[head];
+      for (Cell d : directions) {
+        Cell q = p + d;
+        if (!inside(q) || result.at(q) >= 0 || !passable(q))
+          continue;
+        result.steps[index(q)] = result.at(p) + 1;
+        queue[result.reachable++] = q;
+      }
+    }
+    return result;
+  }
+
   // Return the first step of a shortest path or stay put if no path exists.
   template <class Passable>
   Cell step(Cell from, Cell goal, Passable passable) const {

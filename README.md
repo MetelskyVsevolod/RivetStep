@@ -91,3 +91,24 @@ lab で `npm ci && npm test && npm run build` を実行して dist/Harbor.html �
 
 FPS が表示されたら「Adaptive LOD」を押すと、自動簡略化と最高画質を切り替えられます。
 同じ視点で FPS と三角形数を比較できます。視点を変えると比較値はリセットされます。
+
+## Room reachability / 到達可能性
+
+For multiple queries from one spawn, use a single breadth-first traversal.
+
+```cpp
+auto field = floorPlan.distances({1,1}, [&](rivet::Cell p) {
+    return floorPlan.get(p) != '#';
+});
+int stepsToExit = field.at({13,7});
+int accessibleTiles = field.reachable;
+```
+
+The origin counts as one accessible tile at distance zero. A blocked or invalid
+origin yields an empty field. Outside, blocked and disconnected cells return
+−1. Recompute after changing terrain or passability. This measures walking
+distance on a static grid and does not account for enemies or inventory.
+
+開始地点から各マスへの最短歩数を一度の探索で求めます。通行不能な開始地点では
+到達数はゼロです。範囲外・通行不能・未到達のマスは −1 を返します。
+地形や通行条件を変更した場合は再計算してください。
