@@ -27,6 +27,34 @@ constexpr bool loadRoom() {
 }
 static_assert(loadRoom());
 
+constexpr bool editRoom() {
+  using Room = Grid<3, 1>;
+  using Error = Room::EditError;
+  Room room;
+  auto valid = [](char c) { return c == '.' || c == '#'; };
+  if (!room.load("#..", 3, valid) || !room.apply(nullptr, 0, valid) ||
+      room.apply(nullptr, 1, valid).error != Error::missingInput)
+    return false;
+  Room::Edit move[] = {{{0, 0}, '#', '.'}, {{2, 0}, '.', '#'}};
+  auto rejects = [&](Room::Edit last, Error expected) {
+    Room::Edit edits[] = {move[0], last};
+    auto result = room.apply(edits, 2, valid);
+    return !result && result.position == 1 && result.error == expected &&
+           room.get({0, 0}) == '#' && room.get({1, 0}) == '.' && room.get({2, 0}) == '.';
+  };
+  if (!rejects({{-1, 0}, '.', '#'}, Error::outside) ||
+      !rejects({{3, 0}, '.', '#'}, Error::outside) ||
+      !rejects({{0, 0}, '.', '#'}, Error::duplicate) ||
+      !rejects({{2, 0}, '#', '.'}, Error::stale) ||
+      !rejects({{2, 0}, '.', '?'}, Error::invalidTile))
+    return false;
+  auto result = room.apply(move, 2, valid);
+  auto retry = room.apply(move, 2, valid);
+  return result && result.position == 2 && retry.error == Error::stale &&
+         retry.position == 0 && room.get({0, 0}) == '.' && room.get({2, 0}) == '#';
+}
+static_assert(editRoom());
+
 // Compare independent searches against shared fields on all 3x3 wall layouts.
 void checkSteering() {
   Grid<3, 3> board;

@@ -37,6 +37,42 @@ public:
     tiles[index(p)] = value;
     return true;
   }
+  struct Edit {
+    Cell where;
+    char expected, replacement;
+  };
+  enum class EditError { none, missingInput, outside, duplicate, stale, invalidTile };
+  struct EditResult {
+    EditError error;
+    unsigned position;
+    constexpr explicit operator bool() const { return error == EditError::none; }
+  };
+
+  // Validate against one board snapshot before writing any tile.
+  template <class Allowed>
+  constexpr EditResult apply(const Edit *edits, unsigned count, Allowed allowed) {
+    if (count == 0)
+      return {EditError::none, 0};
+    if (!edits)
+      return {EditError::missingInput, 0};
+    bool seen[W * H]{};
+    for (unsigned i = 0; i < count; ++i) {
+      const Edit &edit = edits[i];
+      if (!inside(edit.where))
+        return {EditError::outside, i};
+      if (seen[index(edit.where)])
+        return {EditError::duplicate, i};
+      seen[index(edit.where)] = true;
+      if (get(edit.where) != edit.expected)
+        return {EditError::stale, i};
+      if (!allowed(edit.replacement))
+        return {EditError::invalidTile, i};
+    }
+    for (unsigned i = 0; i < count; ++i)
+      set(edits[i].where, edits[i].replacement);
+    return {EditError::none, count};
+  }
+
   enum class LayoutError { none, missingRow, shortRow, longRow, invalidTile, extraRow };
   struct LayoutResult {
     LayoutError error;

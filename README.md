@@ -145,3 +145,27 @@ The caller defines valid single-byte tiles and checks game-specific spawn counts
 行末は LF と CRLF に対応し、最終行の改行は任意です。終端の NUL を除いた
 バイト数を指定してください。失敗時は元のマップを保持し、最初のエラーと
 左上を原点とする座標を返します。タイルは 1 バイト単位で判定します。
+
+## Editing a room / マップの一括編集
+
+Each edit names a cell, the tile the agent last saw and its replacement.
+For the example room above, move the top-left wall one cell right.
+
+```cpp
+rivet::Grid<3, 2>::Edit edits[] = {{{0, 0}, '#', '.'}, {{1, 0}, '.', '#'}};
+auto change = grid.apply(edits, 2, [](char tile) {
+    return tile == '.' || tile == '#';
+});
+```
+
+On failure, `change.position` is the zero-based index of the first rejected
+edit. Check `change.error` for missing input, out-of-bounds coordinates,
+a repeated cell, a stale tile or an invalid replacement. The board stays
+unchanged. On success the position equals the edit count. Supply a pure tile
+predicate. For game-specific checks such as exit reachability, apply edits
+to a copy and validate it before replacing the live board.
+
+各編集には座標、読み取り時のタイル、変更後のタイルを指定します。
+範囲外、座標の重複、元のタイルの不一致、不正なタイルがあれば全変更を
+取り消し、最初の失敗位置を0始まりの `change.position` で返します。
+出口までの経路などを確認する場合はコピーに適用してから置き換えてください。
