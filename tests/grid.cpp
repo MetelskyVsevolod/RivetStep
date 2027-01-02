@@ -27,7 +27,27 @@ constexpr bool loadRoom() {
 }
 static_assert(loadRoom());
 
+// Compare independent searches against shared fields on all 3x3 wall layouts.
+void checkSteering() {
+  Grid<3, 3> board;
+  auto cell = [](int n) { return Cell{n % 3, n / 3}; };
+  for (int walls = 0; walls < 512; ++walls) {
+    auto open = [walls](Cell p) { return !(walls & (1 << (p.y * 3 + p.x))); };
+    for (int i = 0; i < 9; ++i) {
+      Cell goal = cell(i);
+      auto field = board.distances(goal, open);
+      for (int j = 0; j < 9; ++j) {
+        Cell from = cell(j);
+        // step() can leave a blocked start. A field only covers passable starts.
+        Cell expected = open(from) ? board.step(from, goal, open) : from;
+        assert(field.towardOrigin(from) == expected);
+      }
+    }
+  }
+}
+
 int main() {
+  checkSteering();
   Grid<5, 4> g;
   assert(!g.set({-1, 1}, '#') && !g.get({5, 1}));
   auto open = [&](Cell p) {
@@ -51,6 +71,10 @@ int main() {
   auto detour = g.distances(start, open);
   assert(detour.reachable == 19 && detour.at({2, 0}) == 4);
   assert(isolated.at(south) == -1);
+  assert(isolated.towardOrigin(south) == south);
+  assert(detour.towardOrigin(south) == start);
+  Cell outside{-1, 0};
+  assert(detour.towardOrigin(outside) == outside);
   // Following the field downhill must agree with the existing tie order.
   for (int i = 0; i < 20; ++i) {
     Cell a{i % 5, i / 5};

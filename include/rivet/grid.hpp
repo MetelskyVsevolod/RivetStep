@@ -82,6 +82,17 @@ public:
         n = -1;
     }
     constexpr int at(Cell p) const { return inside(p) ? steps[index(p)] : -1; }
+
+    // Build the field from the shared goal. Each reachable start can then
+    // follow a shortest route without allocating another search queue.
+    constexpr Cell towardOrigin(Cell from) const {
+      int remaining = at(from);
+      if (remaining > 0)
+        for (Cell d : directions)
+          if (at(from + d) == remaining - 1)
+            return from + d;
+      return from;
+    }
   };
 
   template <class Passable>

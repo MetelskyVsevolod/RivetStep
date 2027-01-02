@@ -113,6 +113,19 @@ distance on a static grid and does not account for enemies or inventory.
 到達数はゼロです。範囲外・通行不能・未到達のマスは −1 を返します。
 地形や通行条件を変更した場合は再計算してください。
 
+### Steering toward a shared goal / 共通の目的地への移動
+
+Build a field from the destination once. For example, with the field above,
+`field.towardOrigin({13,7})` returns the next cell toward `{1,1}`. Each call
+checks at most four neighbors in north, east, south, west order. It stays
+put at the goal and on blocked, disconnected or invalid starts. Use
+`Grid::step` if an actor must leave a blocked start. Share a field only
+among actors with identical passability rules.
+
+目的地を起点に一度探索すると、同じ通行条件の複数のキャラクターが
+`field.towardOrigin(現在地)` で次のマスを取得できます。北・東・南・西の順で
+調べ、目的地や範囲外、通行不能、未到達のマスでは現在地を返します。
+
 ## Loading text layouts / テキストマップの読み込み
 
 ```cpp
